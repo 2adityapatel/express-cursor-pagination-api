@@ -9,7 +9,8 @@
     "seed": "node prisma/seed.js",
     "migrate": "npx prisma migrate deploy",
     "migrate:dev": "npx prisma migrate dev",
-    "studio": "npx prisma studio"
+    "studio": "npx prisma studio",
+    "test": "node tests/api.test.js"
   },
   "dependencies": {
     "@prisma/client": "^5.22.0",

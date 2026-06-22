@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Products API Explorer</title>
+  <meta name="description" content="Interactive explorer for the cursor-paginated Products API" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:          #09090f;
+      --s1:          #111119;
+      --s2:          #18182a;
+      --s3:          #1f1f35;
+      --border:      rgba(255,255,255,0.06);
+      --border-h:    rgba(255,255,255,0.13);
+      --accent:      #6366f1;
+      --accent-dim:  rgba(99,102,241,0.15);
+      --accent-glow: rgba(99,102,241,0.35);
+      --text:        #e2e8f0;
+      --muted:       #64748b;
+      --subtle:      #94a3b8;
+      --green:       #10b981;
+      --red:         #ef4444;
+      --amber:       #f59e0b;
+      --radius:      10px;
+      --font-mono:   'JetBrains Mono', monospace;
+    }
+
+    html, body { height: 100%; background: var(--bg); color: var(--text); font-family: 'Inter', sans-serif; font-size: 13px; line-height: 1.5; overflow: hidden; }
+
+    /* ── App shell ─────────────────────────────────────────────────────────── */
+    .app { display: grid; grid-template-rows: 54px 1fr; height: 100vh; }
+
+    /* ── Header ──────────────────────────────────────────────────────────── */
+    .hdr {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 20px;
+      background: var(--s1);
+      border-bottom: 1px solid var(--border);
+      gap: 12px; z-index: 20;
+    }
+    .hdr-left  { display: flex; align-items: center; gap: 10px; }
+    .logo {
+      width: 30px; height: 30px;
+      background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%);
+      border-radius: 8px; display: flex; align-items: center; justify-content: center;
+      font-size: 15px; flex-shrink: 0;
+    }
+    .hdr h1 { font-size: 14px; font-weight: 600; }
+    .hdr h1 em { font-style: normal; color: var(--accent); }
+    .hdr-right { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+    .cursor-pill {
+      background: var(--s2); border: 1px solid var(--border);
+      border-radius: 6px; padding: 4px 10px;
+      font-family: var(--font-mono); font-size: 11px; color: var(--accent);
+      max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .status-badge {
+      display: flex; align-items: center; gap: 6px;
+      padding: 4px 10px; border-radius: 20px; font-size: 11px; font-weight: 600;
+      background: rgba(16,185,129,0.1); color: var(--green);
+      border: 1px solid rgba(16,185,129,0.2);
+    }
+    .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); animation: blink 2s infinite; }
+    .status-badge.err { background: rgba(239,68,68,0.1); color: var(--red); border-color: rgba(239,68,68,0.2); }
+    .status-badge.err .dot { background: var(--red); }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+    /* ── Layout ─────────────────────────────────────────────────────────── */
+    .layout { display: grid; grid-template-columns: 268px 1fr; overflow: hidden; }
+
+    /* ── Sidebar ─────────────────────────────────────────────────────────── */
+    .sidebar {
+      background: var(--s1); border-right: 1px solid var(--border);
+      overflow-y: auto; padding: 18px 14px;
+      display: flex; flex-direction: column; gap: 20px;
+    }
+    .sidebar::-webkit-scrollbar { width: 3px; }
+    .sidebar::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.08); border-radius: 3px; }
+
+    .sec-title {
+      font-size: 10px; font-weight: 700; letter-spacing: 0.1em;
+      text-transform: uppercase; color: var(--muted); margin-bottom: 10px;
+    }
+
+    label { display: block; font-size: 11px; font-weight: 500; color: var(--subtle); margin-bottom: 5px; }
+
+    select, input[type="text"], input[type="number"] {
+      width: 100%; padding: 7px 10px;
+      background: var(--s2); border: 1px solid var(--border);
+      border-radius: 7px; color: var(--text); font-size: 12px; font-family: inherit;
+      outline: none; transition: border-color .15s, box-shadow .15s;
+      margin-bottom: 8px; appearance: none;
+    }
+    select:focus, input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px var(--accent-dim);
+    }
+    select option { background: #1a1a2e; }
+
+    .field { margin-bottom: 8px; }
+    .field:last-child { margin-bottom: 0; }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 7px 12px; border-radius: 7px; font-size: 12px; font-weight: 500;
+      border: 1px solid transparent; cursor: pointer; transition: all .15s;
+      font-family: inherit; width: 100%; white-space: nowrap;
+    }
+    .btn-primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .btn-primary:hover { background: #5254cc; box-shadow: 0 4px 14px var(--accent-glow); transform: translateY(-1px); }
+    .btn-primary:active { transform: none; box-shadow: none; }
+    .btn-ghost { background: var(--s2); color: var(--subtle); border-color: var(--border); }
+    .btn-ghost:hover { border-color: var(--border-h); color: var(--text); }
+    .btn-add { background: rgba(16,185,129,0.12); color: var(--green); border-color: rgba(16,185,129,0.25); }
+    .btn-add:hover { background: rgba(16,185,129,0.2); }
+    .btn-update { background: rgba(99,102,241,0.12); color: #a5b4fc; border-color: rgba(99,102,241,0.25); }
+    .btn-update:hover { background: rgba(99,102,241,0.2); }
+    .btn:disabled { opacity: .35; cursor: not-allowed; transform: none !important; box-shadow: none !important; }
+
+    hr.sep { border: none; border-top: 1px solid var(--border); margin: 2px 0; }
+
+    .log-box {
+      background: var(--s2); border: 1px solid var(--border);
+      border-radius: 8px; padding: 8px 10px;
+      font-family: var(--font-mono); font-size: 10px;
+      max-height: 110px; overflow-y: auto; color: var(--muted);
+    }
+    .log-box::-webkit-scrollbar { width: 2px; }
+    .log-box::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.08); }
+    .lg { padding: 1px 0; line-height: 1.5; }
+    .lg.ok  { color: var(--green); }
+    .lg.err { color: var(--red); }
+    .lg.inf { color: #818cf8; }
+    .lg.warn { color: var(--amber); }
+
+    /* ── Main area ───────────────────────────────────────────────────────── */
+    .main { display: flex; flex-direction: column; overflow: hidden; }
+
+    /* Stats bar */
+    .stats-bar {
+      display: flex; align-items: center; gap: 14px; flex-shrink: 0;
+      padding: 10px 20px;
+      background: var(--s1); border-bottom: 1px solid var(--border);
+    }
+    .stat { display: flex; align-items: center; gap: 5px; }
+    .stat-k { font-size: 11px; color: var(--muted); }
+    .stat-v { font-size: 13px; font-weight: 600; }
+    .badge {
+      display: inline-flex; align-items: center; padding: 2px 8px;
+      border-radius: 12px; font-size: 10px; font-weight: 700; border: 1px solid;
+    }
+    .b-green { background: rgba(16,185,129,0.1);  color: var(--green); border-color: rgba(16,185,129,0.25); }
+    .b-red   { background: rgba(239,68,68,0.1);   color: var(--red);   border-color: rgba(239,68,68,0.25); }
+    .b-amber { background: rgba(245,158,11,0.1);  color: var(--amber); border-color: rgba(245,158,11,0.25); }
+    .b-acc   { background: var(--accent-dim);     color: #a5b4fc;      border-color: rgba(99,102,241,0.3); }
+    .stats-bar .btn-ghost { width: auto; padding: 5px 10px; margin-left: auto; font-size: 11px; }
+
+    /* Duplicate alert */
+    .dupe-alert {
+      display: none; align-items: center; gap: 8px;
+      padding: 10px 20px; flex-shrink: 0;
+      background: rgba(239,68,68,0.08); border-bottom: 1px solid rgba(239,68,68,0.2);
+      font-size: 12px; color: var(--red);
+    }
+    .dupe-alert.show { display: flex; }
+
+    /* Product grid */
+    .products-wrap { flex: 1; overflow-y: auto; padding: 18px 20px; }
+    .products-wrap::-webkit-scrollbar { width: 5px; }
+    .products-wrap::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.07); border-radius: 5px; }
+
+    .product-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 12px;
+    }
+
+    /* Product card */
+    .card {
+      background: var(--s1); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 14px;
+      transition: border-color .2s, transform .2s, box-shadow .2s;
+      position: relative; overflow: hidden;
+    }
+    .card::after {
+      content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+      background: transparent; transition: background .3s;
+    }
+    .card.is-new::after  { background: linear-gradient(90deg, var(--green), #06d6a0); }
+    .card.is-upd::after  { background: linear-gradient(90deg, var(--amber), #fbbf24); }
+    .card:hover { border-color: var(--border-h); transform: translateY(-2px); box-shadow: 0 8px 22px rgba(0,0,0,.3); }
+
+    .card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; margin-bottom: 8px; }
+    .card-name { font-weight: 600; font-size: 12px; line-height: 1.35; flex: 1; }
+    .mini-badge {
+      font-size: 8px; font-weight: 800; padding: 2px 5px; border-radius: 4px;
+      white-space: nowrap; flex-shrink: 0; letter-spacing: .05em;
+    }
+    .mb-new  { background: rgba(16,185,129,.18); color: var(--green); border: 1px solid rgba(16,185,129,.35); }
+    .mb-upd  { background: rgba(245,158,11,.15); color: var(--amber); border: 1px solid rgba(245,158,11,.3); }
+
+    .card-price { font-size: 20px; font-weight: 700; color: var(--green); margin-bottom: 10px; }
+
+    .card-foot { display: flex; align-items: center; justify-content: space-between; }
+    .cat-badge { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 10px; font-size: 10px; font-weight: 600; border: 1px solid; }
+    .ci-0 { background: rgba(59,130,246,.1);  color:#60a5fa; border-color: rgba(59,130,246,.2); }  /* Electronics */
+    .ci-1 { background: rgba(236,72,153,.1);  color:#f472b6; border-color: rgba(236,72,153,.2); }  /* Clothing */
+    .ci-2 { background: rgba(245,158,11,.1);  color:#fbbf24; border-color: rgba(245,158,11,.2); }  /* Books */
+    .ci-3 { background: rgba(16,185,129,.1);  color:#34d399; border-color: rgba(16,185,129,.2); }  /* Home & Garden */
+    .ci-4 { background: rgba(6,182,212,.1);   color:#22d3ee; border-color: rgba(6,182,212,.2);  }  /* Sports */
+    .ci-5 { background: rgba(139,92,246,.1);  color:#a78bfa; border-color: rgba(139,92,246,.2); }  /* Toys */
+    .ci-6 { background: rgba(244,63,94,.1);   color:#fb7185; border-color: rgba(244,63,94,.2);  }  /* Beauty */
+    .ci-7 { background: rgba(251,146,60,.1);  color:#fb923c; border-color: rgba(251,146,60,.2); }  /* Automotive */
+    .ci-8 { background: rgba(132,204,22,.1);  color:#a3e635; border-color: rgba(132,204,22,.2); }  /* Food & Grocery */
+    .ci-9 { background: rgba(20,184,166,.1);  color:#2dd4bf; border-color: rgba(20,184,166,.2); }  /* Health */
+    .ci-x { background: rgba(148,163,184,.1); color:#94a3b8; border-color: rgba(148,163,184,.2); } /* other */
+
+    .card-id { font-family: var(--font-mono); font-size: 10px; color: var(--muted); }
+    .card-ts  { font-size: 10px; color: var(--muted); margin-top: 7px; }
+
+    /* Skeleton */
+    .skel-card { background: var(--s1); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; }
+    .skel {
+      background: linear-gradient(90deg, var(--s2) 25%, var(--s3) 50%, var(--s2) 75%);
+      background-size: 200% 100%; animation: shimmer 1.3s infinite; border-radius: 4px;
+    }
+    @keyframes shimmer { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
+
+    /* Empty / error states */
+    .empty {
+      grid-column: 1/-1; text-align: center; padding: 60px 20px;
+      color: var(--muted);
+    }
+    .empty .icon { font-size: 36px; margin-bottom: 10px; }
+    .empty p { font-size: 14px; }
+    .empty small { font-size: 11px; display: block; margin-top: 4px; }
+
+    /* Pagination bar */
+    .pg-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 20px; flex-shrink: 0;
+      background: var(--s1); border-top: 1px solid var(--border);
+    }
+    .pg-info { font-size: 11px; color: var(--muted); }
+    .pg-btns { display: flex; gap: 8px; }
+    .pg-btn {
+      display: flex; align-items: center; gap: 5px;
+      padding: 6px 13px; border-radius: 7px;
+      font-size: 12px; font-weight: 500; border: 1px solid var(--border);
+      cursor: pointer; transition: all .15s; font-family: inherit;
+      background: var(--s2); color: var(--subtle);
+    }
+    .pg-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
+    .pg-btn:disabled { opacity: .28; cursor: not-allowed; }
+
+    /* Toast */
+    #toasts {
+      position: fixed; bottom: 20px; right: 20px;
+      display: flex; flex-direction: column; gap: 8px; z-index: 999;
+      pointer-events: none;
+    }
+    .toast {
+      padding: 10px 14px; border-radius: 8px; font-size: 12px; font-weight: 500;
+      border: 1px solid; box-shadow: 0 4px 18px rgba(0,0,0,.4);
+      animation: tIn .25s ease; pointer-events: auto; max-width: 300px;
+    }
+    @keyframes tIn { from{transform:translateX(110%);opacity:0} to{transform:none;opacity:1} }
+    .t-ok   { background: rgba(16,185,129,.1);  color:var(--green); border-color:rgba(16,185,129,.3); }
+    .t-err  { background: rgba(239,68,68,.1);   color:var(--red);   border-color:rgba(239,68,68,.3); }
+    .t-info { background: var(--accent-dim);    color:#a5b4fc;      border-color:rgba(99,102,241,.3); }
+    .t-warn { background: rgba(245,158,11,.1);  color:var(--amber); border-color:rgba(245,158,11,.3); }
+  </style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ── Header ──────────────────────────────────────────────────────── -->
+  <header class="hdr">
+    <div class="hdr-left">
+      <div class="logo">🛍</div>
+      <h1>Products <em>API</em> Explorer</h1>
+    </div>
+    <div class="hdr-right">
+      <div class="cursor-pill" id="cursorPill">cursor: none &mdash; first page</div>
+      <div class="status-badge" id="statusBadge">
+        <div class="dot"></div>
+        <span id="statusText">Connecting…</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+
+    <!-- ── Sidebar ──────────────────────────────────────────────────── -->
+    <aside class="sidebar">
+
+      <!-- Filters -->
+      <div>
+        <div class="sec-title">🔍 Browse Filters</div>
+        <div class="field">
+          <label>Category</label>
+          <select id="catFilter">
+            <option value="">All Categories</option>
+            <option>Electronics</option><option>Clothing</option><option>Books</option>
+            <option>Home &amp; Garden</option><option>Sports</option><option>Toys</option>
+            <option>Beauty</option><option>Automotive</option>
+            <option>Food &amp; Grocery</option><option>Health</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Results per page</label>
+          <select id="limitSel">
+            <option value="10">10 per page</option>
+            <option value="20" selected>20 per page</option>
+            <option value="50">50 per page</option>
+            <option value="100">100 per page</option>
+          </select>
+        </div>
+        <button class="btn btn-ghost" onclick="resetAndLoad()">↺ &nbsp;Reset &amp; Reload</button>
+      </div>
+
+      <hr class="sep" />
+
+      <!-- Add Product -->
+      <div>
+        <div class="sec-title">➕ Add Product</div>
+        <div class="field">
+          <label>Name</label>
+          <input type="text" id="addName" placeholder="e.g. Smart Watch Pro" />
+        </div>
+        <div class="field">
+          <label>Category</label>
+          <select id="addCat">
+            <option>Electronics</option><option>Clothing</option><option>Books</option>
+            <option>Home &amp; Garden</option><option>Sports</option><option>Toys</option>
+            <option>Beauty</option><option>Automotive</option>
+            <option>Food &amp; Grocery</option><option>Health</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Price ($)</label>
+          <input type="number" id="addPrice" placeholder="49.99" min="0" step="0.01" />
+        </div>
+        <button class="btn btn-add" id="addBtn" onclick="addProduct()">+ &nbsp;Insert Product</button>
+        <p style="font-size:10px;color:var(--muted);margin-top:6px;">New item will surface at the top. Existing page cursors stay stable.</p>
+      </div>
+
+      <hr class="sep" />
+
+      <!-- Update Product -->
+      <div>
+        <div class="sec-title">✏️ Update Product</div>
+        <div class="field">
+          <label>Product ID</label>
+          <input type="number" id="updId" placeholder="e.g. 12345" />
+        </div>
+        <div class="field">
+          <label>New Name <span style="color:var(--muted)">(optional)</span></label>
+          <input type="text" id="updName" placeholder="Leave blank to skip" />
+        </div>
+        <div class="field">
+          <label>New Price <span style="color:var(--muted)">(optional)</span></label>
+          <input type="number" id="updPrice" placeholder="Leave blank to skip" min="0" step="0.01" />
+        </div>
+        <button class="btn btn-update" id="updBtn" onclick="updateProduct()">↻ &nbsp;Update Product</button>
+        <p style="font-size:10px;color:var(--muted);margin-top:6px;">PATCH refreshes <code style="font-family:var(--font-mono);color:#a5b4fc">updated_at</code>. Try updating a mid-list product then paginate to verify no duplicate.</p>
+      </div>
+
+      <hr class="sep" />
+
+      <!-- Activity Log -->
+      <div>
+        <div class="sec-title">📋 Activity Log</div>
+        <div class="log-box" id="logBox">
+          <div class="lg inf">Initialising…</div>
+        </div>
+      </div>
+
+    </aside>
+
+    <!-- ── Main Content ─────────────────────────────────────────────── -->
+    <main class="main">
+
+      <!-- Stats bar -->
+      <div class="stats-bar">
+        <div class="stat">
+          <span class="stat-k">Page</span>
+          <span class="stat-v" id="sPage">—</span>
+        </div>
+        <div class="stat">
+          <span class="stat-k">Showing</span>
+          <span class="stat-v" id="sShowing">—</span>
+        </div>
+        <div class="stat">
+          <span class="stat-k">Total seen</span>
+          <span class="stat-v" id="sTotal">0</span>
+        </div>
+        <div class="stat">
+          <span class="stat-k">More pages</span>
+          <span id="sHasMore"><span class="badge b-acc">—</span></span>
+        </div>
+        <div class="stat" style="margin-left:4px;">
+          <span class="stat-k">Duplicates</span>
+          <span id="sDupes"><span class="badge b-green">0</span></span>
+        </div>
+        <button class="btn btn-ghost" onclick="resetAndLoad()">⚡ First Page</button>
+      </div>
+
+      <!-- Duplicate warning banner -->
+      <div class="dupe-alert" id="dupeAlert">
+        ⚠️ <strong>Duplicate products detected!</strong>&nbsp;IDs: <span id="dupeIds"></span>
+        — This would indicate a pagination bug (should not happen with cursor pagination).
+      </div>
+
+      <!-- Products grid -->
+      <div class="products-wrap">
+        <div class="product-grid" id="grid">
+          <!-- initial skeleton -->
+          <div class="skel-card"><div class="skel" style="height:12px;width:70%;margin-bottom:9px"></div><div class="skel" style="height:20px;width:45%;margin-bottom:12px"></div><div class="skel" style="height:10px;width:60%;margin-bottom:6px"></div><div class="skel" style="height:10px;width:85%"></div></div>
+          <div class="skel-card"><div class="skel" style="height:12px;width:55%;margin-bottom:9px"></div><div class="skel" style="height:20px;width:40%;margin-bottom:12px"></div><div class="skel" style="height:10px;width:70%;margin-bottom:6px"></div><div class="skel" style="height:10px;width:50%"></div></div>
+          <div class="skel-card"><div class="skel" style="height:12px;width:80%;margin-bottom:9px"></div><div class="skel" style="height:20px;width:35%;margin-bottom:12px"></div><div class="skel" style="height:10px;width:55%;margin-bottom:6px"></div><div class="skel" style="height:10px;width:75%"></div></div>
+          <div class="skel-card"><div class="skel" style="height:12px;width:65%;margin-bottom:9px"></div><div class="skel" style="height:20px;width:50%;margin-bottom:12px"></div><div class="skel" style="height:10px;width:65%;margin-bottom:6px"></div><div class="skel" style="height:10px;width:40%"></div></div>
+          <div class="skel-card"><div class="skel" style="height:12px;width:75%;margin-bottom:9px"></div><div class="skel" style="height:20px;width:42%;margin-bottom:12px"></div><div class="skel" style="height:10px;width:58%;margin-bottom:6px"></div><div class="skel" style="height:10px;width:80%"></div></div>
+          <div class="skel-card"><div class="skel" style="height:12px;width:60%;margin-bottom:9px"></div><div class="skel" style="height:20px;width:38%;margin-bottom:12px"></div><div class="skel" style="height:10px;width:72%;margin-bottom:6px"></div><div class="skel" style="height:10px;width:55%"></div></div>
+        </div>
+      </div>
+
+      <!-- Pagination bar -->
+      <div class="pg-bar">
+        <div class="pg-info" id="pgInfo">Load a page to begin</div>
+        <div class="pg-btns">
+          <button class="pg-btn" id="prevBtn" onclick="prevPage()" disabled>← Prev</button>
+          <button class="pg-btn" id="nextBtn" onclick="nextPage()" disabled>Next →</button>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<!-- Toast container -->
+<div id="toasts"></div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+// State
+// ═══════════════════════════════════════════════════════════════
+
+// cursorHistory[i] = the cursor argument that fetches page (i+1)
+// cursorHistory[0] = null (first page needs no cursor)
+// cursorHistory[1] = nextCursor from page 1's response
+// etc.
+let cursorHistory = [null];
+let currentIdx   = -1;   // which cursorHistory entry we're currently viewing (-1 = not loaded)
+let currentHasMore = false;
+let totalDupes   = 0;
+let seenIds      = new Set();  // all IDs seen via forward navigation
+let addedIds     = new Set();  // IDs created via POST this session
+let updatedIds   = new Set();  // IDs updated via PATCH this session
+let loading      = false;
+
+// ═══════════════════════════════════════════════════════════════
+// Category → CSS color index
+// ═══════════════════════════════════════════════════════════════
+const CAT_IDX = {
+  'Electronics': 0, 'Clothing': 1, 'Books': 2, 'Home & Garden': 3,
+  'Sports': 4, 'Toys': 5, 'Beauty': 6, 'Automotive': 7,
+  'Food & Grocery': 8, 'Health': 9,
+};
+
+// ═══════════════════════════════════════════════════════════════
+// API helpers
+// ═══════════════════════════════════════════════════════════════
+async function apiFetch(path, opts = {}) {
+  const res = await fetch(path, opts);
+  const body = await res.json();
+  if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`);
+  return body;
+}
+
+function buildProductsUrl(cursor) {
+  const limit    = document.getElementById('limitSel').value;
+  const category = document.getElementById('catFilter').value;
+  const p        = new URLSearchParams({ limit });
+  if (category) p.set('category', category);
+  if (cursor)   { p.set('cursorUpdatedAt', cursor.updatedAt); p.set('cursorId', cursor.id); }
+  return `/products?${p}`;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Navigation
+// ═══════════════════════════════════════════════════════════════
+function resetAndLoad() {
+  cursorHistory  = [null];
+  currentIdx     = -1;
+  currentHasMore = false;
+  totalDupes     = 0;
+  seenIds.clear();
+  hideDupeAlert();
+  goToPage(0);
+}
+
+function nextPage() { if (!loading && currentHasMore) goToPage(currentIdx + 1); }
+function prevPage() { if (!loading && currentIdx > 0)  goToPage(currentIdx - 1); }
+
+async function goToPage(idx) {
+  if (loading) return;
+  const cursor = cursorHistory[idx];
+  if (cursor === undefined) return;  // page not reachable yet
+
+  loading = true;
+  setSkeletons();
+
+  const url = buildProductsUrl(cursor);
+  updateCursorPill(cursor);
+  log(`GET ${url}`, 'inf');
+
+  try {
+    const result = await apiFetch(url);
+    const isForward = idx > currentIdx;
+
+    // ── Duplicate detection (only on forward navigation) ──────────
+    if (isForward && currentIdx >= 0) {
+      const incoming = result.data.map(p => p.id);
+      const dupes    = incoming.filter(id => seenIds.has(id));
+      if (dupes.length > 0) {
+        totalDupes += dupes.length;
+        showDupeAlert(dupes);
+        log(`⚠ DUPLICATE IDs: ${dupes.join(', ')}`, 'warn');
+        toast(`⚠ Duplicate IDs detected: ${dupes.join(', ')}`, 'warn');
+      } else {
+        log(`✓ Page ${idx + 1}: no duplicates (cursor stable)`, 'ok');
+      }
+    }
+
+    // ── Update seenIds only on forward navigation ─────────────────
+    if (isForward) {
+      result.data.forEach(p => seenIds.add(p.id));
+    }
+
+    // ── Persist cursor for the NEXT page if not already known ─────
+    if (cursorHistory.length <= idx + 1) {
+      cursorHistory.push(result.nextCursor);
+    }
+
+    currentIdx     = idx;
+    currentHasMore = result.hasMore;
+
+    renderProducts(result.data);
+    updateStats(result.data.length);
+    updatePagControls();
+
+  } catch (err) {
+    renderError(err.message);
+    log(`Error: ${err.message}`, 'err');
+    toast(err.message, 'err');
+    setStatus(false);
+  }
+
+  loading = false;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Mutations
+// ═══════════════════════════════════════════════════════════════
+async function addProduct() {
+  const name  = document.getElementById('addName').value.trim();
+  const cat   = document.getElementById('addCat').value;
+  const price = parseFloat(document.getElementById('addPrice').value);
+
+  if (!name)      { toast('Name is required', 'err'); return; }
+  if (isNaN(price)) { toast('A valid price is required', 'err'); return; }
+
+  document.getElementById('addBtn').disabled = true;
+  try {
+    const { data } = await apiFetch('/products', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, category: cat, price }),
+    });
+    addedIds.add(data.id);
+    toast(`✓ "${name}" inserted (ID ${data.id})`, 'ok');
+    log(`POST → ID ${data.id} created · updated_at: ${fmtTs(data.updated_at)}`, 'ok');
+    document.getElementById('addName').value  = '';
+    document.getElementById('addPrice').value = '';
+  } catch (err) {
+    toast(err.message, 'err'); log(`POST failed: ${err.message}`, 'err');
+  }
+  document.getElementById('addBtn').disabled = false;
+}
+
+async function updateProduct() {
+  const id    = document.getElementById('updId').value.trim();
+  const name  = document.getElementById('updName').value.trim();
+  const price = document.getElementById('updPrice').value.trim();
+
+  if (!id) { toast('Product ID is required', 'err'); return; }
+  const body = {};
+  if (name)  body.name  = name;
+  if (price) body.price = parseFloat(price);
+  if (!Object.keys(body).length) { toast('Provide at least one field to update', 'err'); return; }
+
+  document.getElementById('updBtn').disabled = true;
+  try {
+    const { data } = await apiFetch(`/products/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    updatedIds.add(data.id);
+    toast(`✓ Product ${id} updated · updated_at refreshed`, 'ok');
+    log(`PATCH /products/${id} → updated_at is now ${fmtTs(data.updated_at)}`, 'ok');
+    document.getElementById('updId').value    = '';
+    document.getElementById('updName').value  = '';
+    document.getElementById('updPrice').value = '';
+  } catch (err) {
+    toast(err.message, 'err'); log(`PATCH failed: ${err.message}`, 'err');
+  }
+  document.getElementById('updBtn').disabled = false;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Rendering
+// ═══════════════════════════════════════════════════════════════
+function renderProducts(products) {
+  const grid = document.getElementById('grid');
+
+  if (!products.length) {
+    grid.innerHTML = `<div class="empty">
+      <div class="icon">📭</div>
+      <p>No products found</p>
+      <small>Try a different category or remove filters</small>
+    </div>`;
+    return;
+  }
+
+  grid.innerHTML = products.map(p => {
+    const isNew = addedIds.has(p.id);
+    const isUpd = updatedIds.has(p.id);
+    const ci    = CAT_IDX[p.category] ?? 'x';
+    const ts    = fmtTs(p.updated_at);
+
+    return `<div class="card ${isNew ? 'is-new' : isUpd ? 'is-upd' : ''}">
+      <div class="card-top">
+        <div class="card-name">${esc(p.name)}</div>
+        ${isNew ? '<span class="mini-badge mb-new">NEW</span>' : ''}
+        ${isUpd ? '<span class="mini-badge mb-upd">UPDATED</span>' : ''}
+      </div>
+      <div class="card-price">$${parseFloat(p.price).toFixed(2)}</div>
+      <div class="card-foot">
+        <span class="cat-badge ci-${ci}">${esc(p.category)}</span>
+        <span class="card-id">#${p.id}</span>
+      </div>
+      <div class="card-ts">🕐 ${ts}</div>
+    </div>`;
+  }).join('');
+}
+
+function setSkeletons() {
+  document.getElementById('grid').innerHTML = Array(6).fill(0).map(() =>
+    `<div class="skel-card">
+      <div class="skel" style="height:12px;width:68%;margin-bottom:9px"></div>
+      <div class="skel" style="height:20px;width:40%;margin-bottom:12px"></div>
+      <div class="skel" style="height:10px;width:60%;margin-bottom:6px"></div>
+      <div class="skel" style="height:10px;width:80%"></div>
+    </div>`).join('');
+}
+
+function renderError(msg) {
+  document.getElementById('grid').innerHTML = `<div class="empty">
+    <div class="icon">⚠️</div>
+    <p>${esc(msg)}</p>
+    <small>Is the server running? Check the console.</small>
+  </div>`;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// UI helpers
+// ═══════════════════════════════════════════════════════════════
+function updateStats(count) {
+  document.getElementById('sPage').textContent    = currentIdx + 1;
+  document.getElementById('sShowing').textContent = count;
+  document.getElementById('sTotal').textContent   = seenIds.size;
+  document.getElementById('sHasMore').innerHTML   = currentHasMore
+    ? '<span class="badge b-green">Yes</span>'
+    : '<span class="badge b-red">No</span>';
+  document.getElementById('sDupes').innerHTML = totalDupes > 0
+    ? `<span class="badge b-amber">${totalDupes}</span>`
+    : '<span class="badge b-green">0</span>';
+  document.getElementById('pgInfo').textContent =
+    `Page ${currentIdx + 1} · ${seenIds.size} unique IDs seen · ${totalDupes} duplicate(s) detected`;
+}
+
+function updatePagControls() {
+  document.getElementById('prevBtn').disabled = currentIdx <= 0;
+  document.getElementById('nextBtn').disabled = !currentHasMore;
+}
+
+function updateCursorPill(cursor) {
+  const pill = document.getElementById('cursorPill');
+  pill.textContent = cursor
+    ? `cursor → id:${cursor.id}  ts:${new Date(cursor.updatedAt).toISOString().slice(0,19)}Z`
+    : 'cursor: none — first page';
+}
+
+function setStatus(ok) {
+  const badge = document.getElementById('statusBadge');
+  const text  = document.getElementById('statusText');
+  badge.className = 'status-badge' + (ok ? '' : ' err');
+  text.textContent = ok ? 'Connected' : 'Error';
+}
+
+function showDupeAlert(dupes) {
+  const el = document.getElementById('dupeAlert');
+  document.getElementById('dupeIds').textContent = dupes.join(', ');
+  el.classList.add('show');
+}
+
+function hideDupeAlert() {
+  document.getElementById('dupeAlert').classList.remove('show');
+}
+
+function toast(msg, type = 'info') {
+  const map = { ok:'t-ok', err:'t-err', info:'t-info', warn:'t-warn' };
+  const el  = document.createElement('div');
+  el.className = `toast ${map[type] || 't-info'}`;
+  el.textContent = msg;
+  document.getElementById('toasts').appendChild(el);
+  setTimeout(() => el.remove(), 4000);
+}
+
+function log(msg, type = 'inf') {
+  const box   = document.getElementById('logBox');
+  const entry = document.createElement('div');
+  entry.className = `lg ${type}`;
+  entry.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+  box.prepend(entry);
+  while (box.children.length > 30) box.lastChild.remove();
+}
+
+function fmtTs(ts) {
+  return new Date(ts).toLocaleString('en-US', {
+    month:'short', day:'numeric', hour:'2-digit', minute:'2-digit',
+  });
+}
+
+function esc(s) {
+  return String(s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Init
+// ═══════════════════════════════════════════════════════════════
+
+// Reload from first page when filters change
+document.getElementById('catFilter').addEventListener('change', resetAndLoad);
+document.getElementById('limitSel').addEventListener('change',  resetAndLoad);
+
+// Verify connectivity, then load first page
+(async function init() {
+  try {
+    await apiFetch('/health');
+    setStatus(true);
+    log('API reachable', 'ok');
+    resetAndLoad();
+  } catch {
+    setStatus(false);
+    renderError('Cannot reach the API. Is the server running?');
+    log('Cannot reach /health', 'err');
+  }
+})();
+</script>
+</body>
+</html>
