@@ -7,10 +7,10 @@ generator client {
 
 datasource db {
   provider  = "postgresql"
-  // When deploying to Supabase, set DIRECT_URL to the direct (non-pooled) connection
-  // string and use it here so that migrations run correctly outside PgBouncer.
+  // DATABASE_URL  → use the Supabase Transaction Mode (port 6543, PgBouncer) URL at runtime
+  // DIRECT_URL    → use the Supabase Direct (port 5432) URL for migrations only
   url       = env("DATABASE_URL")
-  // directUrl = env("DIRECT_URL") // Uncomment for Supabase deployments
+  directUrl = env("DIRECT_URL")
 }
 
 model Product {
