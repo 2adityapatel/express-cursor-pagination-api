@@ -1,0 +1,31 @@
+// This is your Prisma schema file.
+// Learn more: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  // When deploying to Supabase, set DIRECT_URL to the direct (non-pooled) connection
+  // string and use it here so that migrations run correctly outside PgBouncer.
+  url       = env("DATABASE_URL")
+  // directUrl = env("DIRECT_URL") // Uncomment for Supabase deployments
+}
+
+model Product {
+  id         BigInt   @id @default(autoincrement())
+  name       String
+  category   String
+  price      Decimal  @db.Decimal(10, 2)
+  created_at DateTime @default(now()) @db.Timestamptz()
+  updated_at DateTime @updatedAt @db.Timestamptz()
+
+  // Index for general browsing: newest-first ordering without category filter
+  @@index([updated_at(sort: Desc), id(sort: Desc)], name: "idx_products_updated_at_id")
+
+  // Index for category-filtered browsing: covers category equality + ordering
+  @@index([category, updated_at(sort: Desc), id(sort: Desc)], name: "idx_products_category_updated_at_id")
+
+  @@map("products")
+}
